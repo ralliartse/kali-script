@@ -198,15 +198,32 @@ task_check_installation jq
 }
 
 task_install_docker() {
-echo "[+] Installing Docker..."
-sudo apt install -y docker.io >/dev/null
-task_check_installation docker
-echo "[+] Installing Docker Compose.."
-sudo apt install -y docker-compose >/dev/null
-echo "[✓] Docker Compose installed."
-echo "Please reboot your OS. Make sure Nested VT-x/AMD-V is enabled in Virtualbox."
-}
+DOCKER_KEY_PATH="/etc/apt/keyrings"
+echo "[+] Installing Docker dependencies..."
+sudo apt install -y ca-certificates curl gnupg lsb-release > /dev/null
+# 2. Add the official Docker key if missing
+if [[ ! -e "$DOCKER_KEY_PATH/docker.gpg" ]]; then
+  echo "[+] Adding official gpg docker key..."
+  sudo mkdir -p "$DOCKER_KEY_PATH"
+  curl -fsSL https://download.docker.com/linux/debian/gpg | sudo gpg --dearmor -o "$DOCKER_KEY_PATH/docker.gpg"
+fi
 
+# 3. Add the Docker repo
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
+  https://download.docker.com/linux/debian bookworm stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# 4. Install Docker Engine, CLI, containerd and Dock Compose
+echo "[+] Installing Docker..."
+sudo apt update > /dev/null
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin > /dev/null
+
+# 5. Start and activate the Docker service
+sudo systemctl enable --now docker > /dev/null
+
+task_check_installation docker
+}
 
 task_check_installation() {
 if command -v "$1" >/dev/null 2>&1; then
